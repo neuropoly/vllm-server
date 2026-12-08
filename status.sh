@@ -15,7 +15,7 @@ done
 echo "== vLLM"
 if [ -s "$KEY_FILE" ] && curl -sf -H "Authorization: Bearer $(cat "$KEY_FILE")" "http://127.0.0.1:$PORT/v1/models" -o /dev/null; then
     echo "up on 127.0.0.1:$PORT, serving $(curl -s -H "Authorization: Bearer $(cat "$KEY_FILE")" "http://127.0.0.1:$PORT/v1/models" \
-        | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"][0]["id"])' 2>/dev/null) (switch: bash switch_model.sh)"
+        | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"][0]["id"])' 2>/dev/null) (switch: vllm-server model)"
     curl -s "http://127.0.0.1:$PORT/metrics" | grep -E '^vllm:(num_requests_running|num_requests_waiting|kv_cache_usage_perc|gpu_cache_usage_perc)' || true
 else
     echo "down"
@@ -24,14 +24,14 @@ if [ "${DOC_PROXY:-0}" = 1 ]; then
     if tmux has-session -t doc-proxy 2>/dev/null; then
         echo "PDF proxy up on 127.0.0.1:$PORT, vLLM behind it on 127.0.0.1:$VLLM_PORT (log: $VLLM_ROOT/logs/doc-proxy.log)"
     else
-        echo "PDF proxy not running: PDFs fail (restart: bash stop_vllm.sh && bash serve_vllm.sh)"
+        echo "PDF proxy not running: PDFs fail (restart: vllm-server stop, then vllm-server start)"
     fi
 fi
 echo "== Web search (MCP for the agents)"
 if [ ! -x "$VLLM_ROOT/search/mcp-venv/bin/python" ]; then
-    echo "not installed (setup_search.sh)"
+    echo "not installed (vllm-admin setup search)"
 else
     code() { curl -s -o /dev/null -w '%{http_code}' --max-time 3 "$@" 2>/dev/null || true; }
     [ "$(code "http://127.0.0.1:$SEARXNG_PORT/healthz")" = 200 ] && echo "SearXNG up on 127.0.0.1:$SEARXNG_PORT" || echo "SearXNG down"
-    [ "$(code -X POST "http://127.0.0.1:$SEARCH_MCP_PORT/mcp")" = 401 ] && echo "MCP up on 127.0.0.1:$SEARCH_MCP_PORT" || echo "MCP down (bash serve_search.sh)"
+    [ "$(code -X POST "http://127.0.0.1:$SEARCH_MCP_PORT/mcp")" = 401 ] && echo "MCP up on 127.0.0.1:$SEARCH_MCP_PORT" || echo "MCP down (vllm-server search start)"
 fi

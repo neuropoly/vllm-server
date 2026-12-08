@@ -15,7 +15,7 @@ slot=${SLOT_CMD%% *}
 if [ -z "$slot" ]; then echo "  [--]   no SLOT_CMD in vllm.env"
 elif bash -lic "type $slot" >/dev/null 2>&1; then ok "$slot available in a login shell (vllm.env runs: $SLOT_CMD)"
 else warn "$slot not found in a login shell: servers would refuse to start. Fix SLOT_CMD in vllm.env"; fi
-[ -x "$VLLM_ROOT/vllm-venv/bin/vllm" ] && ok "vLLM installed" || echo "  [--]   vLLM not installed yet (setup_vllm.sh)"
+[ -x "$VLLM_ROOT/vllm-venv/bin/vllm" ] && ok "vLLM installed" || echo "  [--]   vLLM not installed yet (vllm-admin setup vllm)"
 [ -s "$KEY_FILE" ] && ok "lab key ($KEY_FILE)" || warn "no lab key at $KEY_FILE (deployed separately): servers would refuse to start"
 
 echo "== GPUs (card $GPU is ours)"
@@ -36,5 +36,5 @@ curl -sfI https://github.com -o /dev/null --max-time 10 && ok "github.com reacha
 echo "== servers"
 tmux ls 2>/dev/null | sed 's/^/  tmux: /' || echo "  no tmux sessions"
 left=$(pgrep -a -u "$USER" -f 'vllm serve|VLLM::EngineCore|doc_proxy\.py|searx\.webapp|search_mcp\.py')
-[ -n "$left" ] && { warn "server processes of ours still running (stop_vllm.sh / stop_search.sh clean them up):"; echo "$left" | sed 's/^/    /'; }
+[ -n "$left" ] && { warn "server processes of ours still running (vllm-server stop / vllm-server search stop clean them up):"; echo "$left" | sed 's/^/    /'; }
 ss -ltn 2>/dev/null | grep -E ':(8000|8010|8002|8888) ' | sed 's/^/  listening: /' || true

@@ -55,4 +55,4 @@ echo "== MCP server"
 uv pip install -q --python "$MCP_VENV/bin/python" "mcp>=1.10,<2" httpx trafilatura uvicorn
 
 [ -s "$KEY_FILE" ] || echo "Note: no lab key at $KEY_FILE yet (deployed separately): the MCP server needs it."
-echo "Done. Next: bash $HERE/serve_search.sh   (serve_vllm.sh also starts it)"
+echo "Done. Next: vllm-server search start   (vllm-server start also starts it)"
