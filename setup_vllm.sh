@@ -47,8 +47,8 @@ uv pip install -q --python "$PROXY_VENV/bin/python" starlette uvicorn httpx pypd
 echo "== downloading $MODEL into $HF_HOME"
 time "$VENV/bin/hf" download "$MODEL"
 
-[ -s "$KEY_FILE" ] || echo "Note: no lab key at $KEY_FILE yet. It is deployed separately; serve_vllm.sh refuses to start without it."
+[ -s "$KEY_FILE" ] || echo "Note: no lab key at $KEY_FILE yet. It is deployed separately; vllm-server start refuses to start without it."
 
 echo "== disk"
 df -h "$VLLM_ROOT" | tail -1
-echo "Done. Next: bash $HERE/serve_vllm.sh"
+echo "Done. Next: vllm-server start"

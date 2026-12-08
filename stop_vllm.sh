@@ -21,7 +21,7 @@ in_flight() {
 n=$(in_flight)
 if [ "$force" = 0 ] && [ "${n:-0}" -gt 0 ]; then
     echo "Not stopped: $n request(s) running or waiting, someone is using the model right now."
-    echo "See: bash $HERE/status.sh   Stop anyway: bash $HERE/stop_vllm.sh --force"
+    echo "See: vllm-server status   Stop anyway: vllm-server stop --force"
     exit 1
 fi
 

@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Switch the model the lab vLLM server runs, among the ones listed in models.conf.
-#   bash switch_model.sh                  list them: which one is set, which one runs, which are downloaded
-#   bash switch_model.sh <name>           download it if needed, then restart vLLM on it
-#   bash switch_model.sh default          back to the MODEL in vllm.env
-#   add --no-start to only record the choice (the next serve_vllm.sh uses it)
+# Users run it as  vllm-server model ...  (the wrapper runs this script as the service user):
+#   vllm-server model                  list them: which one is set, which one runs, which are downloaded
+#   vllm-server model <name>           download it if needed, then restart vLLM on it
+#   vllm-server model default          back to the MODEL in vllm.env
+#   add --no-start to only record the choice (the next vllm-server start uses it)
 #   add --force to restart even if requests are running (see stop_vllm.sh)
-# The choice is written to /opt/vllm/model.env, outside lab_server/, so redeploying the scripts keeps
-# it. Run it from your tmux like serve_vllm.sh: it waits until the new model answers.
+# The choice is written to $VLLM_ROOT/model.env, outside the checkout, so redeploying the scripts keeps
+# it. It waits until the new model answers, like vllm-server start.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 source "$HERE/vllm.env"
@@ -45,17 +46,17 @@ list() {
         printf ' %-2s %-17s %-32s %s\n      %s\n' "$mark" "$name" "$repo" "($state)" "$note"
     done < <(models)
     echo
-    if [ -e "$CHOICE" ]; then echo "Set with switch_model.sh ($CHOICE). Back to vllm.env's model: bash $0 default"
+    if [ -e "$CHOICE" ]; then echo "Set with vllm-server model ($CHOICE). Back to vllm.env's model: vllm-server model default"
     else echo "No switch made: this is the model in vllm.env."; fi
     if [ -n "$now" ]; then echo "vLLM is up, serving $now."
-    elif running; then echo "vLLM is starting (or stuck): tail -f $VLLM_ROOT/logs/vllm.log"
+    elif running; then echo "vLLM is starting (or stuck): vllm-server logs vllm"
     else echo "vLLM is stopped."; fi
 }
 
 restart() {
     if running && ! bash "$HERE/stop_vllm.sh" "${force[@]}"; then
         echo "Not switched yet: the choice is saved, but vLLM keeps serving the old model."
-        echo "Later: bash $HERE/stop_vllm.sh && bash $HERE/serve_vllm.sh   (or now: bash $0 $SERVED_NAME --force)"
+        echo "Later: vllm-server stop, then vllm-server start   (or now: vllm-server model $SERVED_NAME --force)"
         exit 1
     fi
     bash "$HERE/serve_vllm.sh"
@@ -85,7 +86,7 @@ case $want in
         IFS='|' read -r name repo parser extra note <<< "$line"
         if [ "$name" != "$now" ] || [ "$name" != "$SERVED_NAME" ]; then
             # Download first: if it fails, the current setting is left as it was.
-            [ -x "$VLLM_ROOT/vllm-venv/bin/hf" ] || { echo "vLLM is not installed: run setup_vllm.sh first"; exit 1; }
+            [ -x "$VLLM_ROOT/vllm-venv/bin/hf" ] || { echo "vLLM is not installed: vllm-admin setup vllm"; exit 1; }
             downloaded "$repo" || echo "Downloading $repo into $HF_HOME (first time: can take a while)..."
             "$VLLM_ROOT/vllm-venv/bin/hf" download "$repo" >/dev/null
             {
@@ -102,14 +103,14 @@ if [ -n "$now" ] && [ "$now" = "$SERVED_NAME" ]; then
 fi
 
 if [ "$no_start" = 1 ]; then
-    if running; then echo "Not restarted (--no-start): vLLM keeps serving the old model until: bash $HERE/stop_vllm.sh && bash $HERE/serve_vllm.sh"
-    else echo "Not started (--no-start): bash $HERE/serve_vllm.sh starts it."; fi
+    if running; then echo "Not restarted (--no-start): vLLM keeps serving the old model until: vllm-server stop, then vllm-server start"
+    else echo "Not started (--no-start): vllm-server start starts it."; fi
     exit 0
 fi
 
 if restart; then
     echo "Done. Clients need nothing for Claude Code; OpenCode needs '$SERVED_NAME' in client/opencode.json."
 else
-    echo "The new model did not start, and vLLM is stopped now. To go back to $previous: bash $0 $previous"
+    echo "The new model did not start, and vLLM is stopped now. To go back to $previous: vllm-server model $previous"
     exit 1
 fi

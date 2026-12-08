@@ -8,8 +8,8 @@ source "$HERE/vllm.env"
 source "$HERE/tmux_lib.sh"
 S=$VLLM_ROOT/search
 KEY=$KEY_FILE
-[ -x "$S/searxng-venv/bin/python" ] && [ -x "$S/mcp-venv/bin/python" ] || { echo "Web search not installed: bash $HERE/setup_search.sh"; exit 1; }
-[ -s "$KEY" ] || { echo "missing $KEY (setup_vllm.sh creates it)"; exit 1; }
+[ -x "$S/searxng-venv/bin/python" ] && [ -x "$S/mcp-venv/bin/python" ] || { echo "Web search not installed: vllm-admin setup search"; exit 1; }
+[ -s "$KEY" ] || { echo "missing the lab key ($KEY): it is deployed separately, not by these scripts"; exit 1; }
 
 up() { curl -s -o /dev/null -w '%{http_code}' --max-time 3 "$@" 2>/dev/null || true; }
 searxng_up() { [ "$(up "http://127.0.0.1:$SEARXNG_PORT/healthz")" = 200 ]; }
@@ -35,6 +35,6 @@ for i in $(seq 1 30); do
     fi
     sleep 2
 done
-searxng_up || echo "SearXNG does not answer: tail $VLLM_ROOT/logs/searxng.log"
-mcp_up || echo "The MCP server does not answer: tail $VLLM_ROOT/logs/search-mcp.log"
+searxng_up || echo "SearXNG does not answer: vllm-server logs searxng"
+mcp_up || echo "The MCP server does not answer: vllm-server logs search-mcp"
 exit 1

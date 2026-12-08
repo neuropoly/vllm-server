@@ -14,17 +14,17 @@ PROXY_PY=$VLLM_ROOT/proxy-venv/bin/python
 VLLM_LISTEN=$PORT
 if [ "${DOC_PROXY:-0}" = 1 ]; then
     if [ -x "$PROXY_PY" ]; then VLLM_LISTEN=$VLLM_PORT
-    else echo "Note: the PDF proxy is not installed (bash $HERE/setup_vllm.sh installs it): PDFs will fail."; fi
+    else echo "Note: the PDF proxy is not installed (vllm-admin setup vllm installs it): PDFs will fail."; fi
 fi
 
 if tmux has-session -t "$SESSION" 2>/dev/null; then
-    echo "vLLM already running (tmux session '$SESSION'). Stop it first: bash $HERE/stop_vllm.sh"
+    echo "vLLM already running (tmux session '$SESSION'). Stop it first: vllm-server stop"
     if [ "$VLLM_LISTEN" != "$PORT" ] && ! tmux has-session -t doc-proxy 2>/dev/null; then
-        echo "It runs without the PDF proxy: restart it to add it (stop_vllm.sh, then serve_vllm.sh)."
+        echo "It runs without the PDF proxy: restart it to add it (vllm-server stop, then vllm-server start)."
     fi
     exit 0
 fi
-[ -x "$VLLM_ROOT/vllm-venv/bin/vllm" ] || { echo "vLLM not installed, run setup_vllm.sh first"; exit 1; }
+[ -x "$VLLM_ROOT/vllm-venv/bin/vllm" ] || { echo "vLLM not installed: vllm-admin setup vllm"; exit 1; }
 [ -s "$KEY" ] || { echo "missing the lab key ($KEY): it is deployed separately, not by these scripts"; exit 1; }
 
 # vLLM grabs GPU_UTIL of the whole card at start-up and fails if that much is not free.
@@ -73,7 +73,7 @@ for i in $(seq 1 $((${STARTUP_TIMEOUT:-2700} / 5))); do
         trap - INT TERM
         # The agents' web search goes with it, if installed (setup_search.sh). Its failure doesn't stop vLLM.
         if [ -x "$VLLM_ROOT/search/mcp-venv/bin/python" ]; then
-            bash "$HERE/serve_search.sh" || echo "Web search did not start (vLLM is fine). Retry: bash $HERE/serve_search.sh"
+            bash "$HERE/serve_search.sh" || echo "Web search did not start (vLLM is fine). Retry: vllm-server search start"
         fi
         exit 0
     fi
@@ -87,5 +87,5 @@ for i in $(seq 1 $((${STARTUP_TIMEOUT:-2700} / 5))); do
     fi
     sleep 5
 done
-echo "Still not ready after $((${STARTUP_TIMEOUT:-2700} / 60)) min (vLLM keeps starting in tmux). Check: tail -f $LOG   (stop it: bash $HERE/stop_vllm.sh)"
+echo "Still not ready after $((${STARTUP_TIMEOUT:-2700} / 60)) min (vLLM keeps starting in tmux). Check: vllm-server logs vllm   (stop it: vllm-server stop --force)"
 exit 1

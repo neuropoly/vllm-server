@@ -1,8 +1,10 @@
 """Check the PDF proxy end to end: send a PDF to the server as an Anthropic "document" block (what Claude
 Code sends for an attached PDF, the case that fails with 400 without the proxy) and print the answer.
 
-  /opt/vllm/proxy-venv/bin/python check_pdf.py paper.pdf "What colors are used in Figure 1?"
+  vllm-admin check-pdf "What colors are used in Figure 1?" < paper.pdf
+  /opt/vllm/proxy-venv/bin/python check_pdf.py paper.pdf "What colors are used in Figure 1?"   (same, directly)
 
+The PDF can be a path, or - / /dev/stdin to read it from standard input (what vllm-admin does).
 Then /opt/vllm/logs/doc-proxy.log should have a "converted PDF" line.
 """
 import base64
@@ -26,6 +28,10 @@ def setting(name: str, default: str) -> str:
 if len(sys.argv) < 2:
     sys.exit(__doc__)
 pdf = Path(sys.argv[1])
+from_stdin = sys.argv[1] in ("-", "/dev/stdin")
+# Read once: stdin can't be read twice, and its "file size" is 0.
+data = sys.stdin.buffer.read() if from_stdin else pdf.read_bytes()
+title = "document.pdf" if from_stdin else pdf.name
 question = sys.argv[2] if len(sys.argv) > 2 else "In three sentences: what is this document about, and what does its first figure show?"
 port = setting("PORT", "8000")
 key = Path(os.environ.get("KEY_FILE") or Path(os.environ.get("VLLM_ROOT", "/opt/vllm")) / "vllm.key").read_text().strip()
@@ -38,15 +44,15 @@ body = {
     "model": model,
     "max_tokens": 12000,   # a thinking model reasons first: a small budget can end before any answer
     "messages": [{"role": "user", "content": [
-        {"type": "document", "title": pdf.name,
-         "source": {"type": "base64", "media_type": "application/pdf", "data": base64.b64encode(pdf.read_bytes()).decode()}},
+        {"type": "document", "title": title,
+         "source": {"type": "base64", "media_type": "application/pdf", "data": base64.b64encode(data).decode()}},
         {"type": "text", "text": question},
     ]}],
 }
 req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/messages", data=json.dumps(body).encode(), method="POST",
                              headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json",
                                       "anthropic-version": "2023-06-01"})
-print(f"Sending {pdf.name} ({pdf.stat().st_size // 1024} KB) to {model} on port {port} as a document block...")
+print(f"Sending {title} ({len(data) // 1024} KB) to {model} on port {port} as a document block...")
 try:
     answer = json.load(urllib.request.urlopen(req, timeout=600))
 except urllib.error.HTTPError as e:

@@ -21,7 +21,7 @@ This repo is cloned into `/opt/vllm/vllm-server`. Everything the scripts generat
   model.env       the model chosen with switch_model.sh, if any
 ```
 
-To run a test copy elsewhere, set `VLLM_ROOT` (and the key with it) in the environment: `VLLM_ROOT=~/vllm-test bash setup_vllm.sh`.
+To run a test copy elsewhere, set `VLLM_ROOT` (and the key with it) in the environment, see [the scripts behind the commands](#the-scripts-behind-the-commands).
 
 ## Ports
 
@@ -34,39 +34,55 @@ All bound to `127.0.0.1` on tassan; clients reach 8000 and 8002 through their SS
 | 8002 (`SEARCH_MCP_PORT`) | the web search MCP server (`search_mcp.py`) |
 | 8888 (`SEARXNG_PORT`) | SearXNG, only the MCP server queries it |
 
-## First deployment
+## Commands
 
-Needs: `tmux`, `git`, `curl`, `python3`, `nvidia-smi`, `set_slot` (lab rule: the servers run inside `set_slot 1`), outbound internet (PyPI, Hugging Face, GitHub, and the search engines), and the key at `/opt/vllm/vllm.key`.
+On tassan the scripts run as the `vllm` service user, through two wrappers installed by the deployment (they run `sudo -u vllm` for you):
 
-```bash
-bash preflight.sh       # read-only check: tools, set_slot, card free, disk, network, key
-bash setup_vllm.sh      # uv, vLLM (pinned in vllm.env), PDF proxy venv, model weights
-bash setup_search.sh    # SearXNG + the search MCP server
-bash serve_vllm.sh      # start; the first start compiles GPU kernels (15+ min), later ones take a few minutes
-```
+- **`vllm-server`**, for every lab member: start, stop, status, logs, model switch.
+- **`vllm-admin`**, for admins (NeuroPoly admins and the `vllm_server_admin` group): checks and setup.
 
-The setup scripts are safe to run again (they update and keep what is there). They never create the key.
-
-## Day to day
+### Day to day (`vllm-server`)
 
 ```bash
-bash status.sh                     # up or down, GPU memory, requests running/waiting, proxy, search
-bash serve_vllm.sh                 # start vLLM + the PDF proxy (and the search, if installed); returns once it answers
-bash stop_vllm.sh                  # stop vLLM + the PDF proxy, free GPU 1; refuses while requests are running
-bash stop_vllm.sh --force          # stop anyway
-bash serve_search.sh               # start the web search alone (serve_vllm.sh starts it too)
-bash stop_search.sh                # stop the web search (stop_vllm.sh leaves it running)
-bash switch_model.sh               # list the models (models.conf): which is set, running, downloaded
-bash switch_model.sh <name>        # download if needed, restart vLLM on it (add --force if requests are running)
-bash switch_model.sh <name> --no-start   # only record the choice
-bash switch_model.sh default       # back to the model in vllm.env
-tail -f /opt/vllm/logs/vllm.log    # also doc-proxy.log, searxng.log, search-mcp.log
-tmux attach -t vllm                # watch the server (Ctrl+B then D to leave)
+vllm-server status                 # up or down, GPU memory, requests running/waiting, proxy, search
+vllm-server start                  # start vLLM + the PDF proxy + the web search; returns once it answers
+vllm-server stop                   # stop vLLM + the PDF proxy, free GPU 1; refuses while requests are running
+vllm-server stop --force           # stop anyway
+vllm-server search start|stop      # the web search alone (start starts it too, stop leaves it running)
+vllm-server model                  # list the models (models.conf): which is set, running, downloaded
+vllm-server model <name>           # download if needed, restart vLLM on it (--force if requests are running)
+vllm-server model <name> --no-start   # only record the choice
+vllm-server model default          # back to the model in vllm.env
+vllm-server logs vllm              # follow a log: vllm, doc-proxy, searxng, search-mcp
+vllm-server attach                 # watch the server, read-only (Ctrl+B then D to leave)
 ```
 
-Each server runs in its own tmux session (`vllm`, `doc-proxy`, `searxng`, `search-mcp`), started inside `set_slot`, so it survives the SSH session that started it. Nothing restarts it after a reboot.
+The logs are also readable directly: `tail -f /opt/vllm/logs/vllm.log`. Each server runs in its own tmux session of the `vllm` user (`vllm`, `doc-proxy`, `searxng`, `search-mcp`), inside `set_slot`, so it doesn't depend on who started it. Nothing restarts it after a reboot.
 
-To check the PDF proxy end to end: `/opt/vllm/proxy-venv/bin/python check_pdf.py paper.pdf "What does Figure 1 show?"`.
+### Admin (`vllm-admin`)
+
+```bash
+vllm-admin preflight                       # read-only check: tools, set_slot, card free, disk, network, key
+vllm-admin setup vllm                      # uv, vLLM (pinned in vllm.env), PDF proxy venv, model weights
+vllm-admin setup search                    # SearXNG + the search MCP server
+vllm-admin check-pdf "question" < paper.pdf   # the PDF proxy end to end
+```
+
+### First deployment
+
+Needs: `tmux`, `git`, `curl`, `python3`, `nvidia-smi`, `set_slot` (lab rule: the servers run inside `set_slot 1`), outbound internet (PyPI, Hugging Face, GitHub, and the search engines), and the key at `/opt/vllm/vllm.key`. Then `vllm-admin preflight`, `vllm-admin setup vllm`, `vllm-admin setup search`, `vllm-server start`. The first start compiles GPU kernels (15+ min), later ones take about a minute. The setup steps are safe to run again (they update and keep what is there) and never create the key.
+
+### The scripts behind the commands
+
+| command | script |
+|---|---|
+| `vllm-server status` / `start` / `stop` | `status.sh` / `serve_vllm.sh` / `stop_vllm.sh` |
+| `vllm-server search start` / `stop` | `serve_search.sh` / `stop_search.sh` |
+| `vllm-server model ...` | `switch_model.sh ...` |
+| `vllm-admin preflight` / `setup vllm` / `setup search` | `preflight.sh` / `setup_vllm.sh` / `setup_search.sh` |
+| `vllm-admin check-pdf` | `check_pdf.py` |
+
+Outside the deployment (a test copy, say), run the scripts directly with `VLLM_ROOT` set: `VLLM_ROOT=~/vllm-test GPU=0 bash serve_vllm.sh`.
 
 ## Settings
 
