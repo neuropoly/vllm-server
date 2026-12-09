@@ -1,6 +1,6 @@
 # vllm-server
 
-The NeuroPoly lab's self-hosted coding model on tassan: a [vLLM](https://github.com/vllm-project/vllm) server (GPU 1), a PDF proxy in front of it, and a web search service for the agents. Lab members use it from Claude Code or OpenCode through an SSH tunnel; the client side and the user guide live in [benchmark-local-llm](https://github.com/neuropoly/benchmark-local-llm/blob/main/lab_server/USER_GUIDE.md).
+The NeuroPoly lab's self-hosted coding model on tassan: a [vLLM](https://github.com/vllm-project/vllm) server (GPU 1), a PDF proxy in front of it, and a web search service for the agents. Lab members use it from Claude Code or OpenCode through an SSH tunnel; the client side and the user guide live in [local-coding-agent](https://github.com/neuropoly/local-coding-agent/blob/main/lab_server/USER_GUIDE.md).
 
 ## Layout
 
